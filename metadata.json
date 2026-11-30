@@ -1,0 +1,6 @@
+{
+  "name": "craffty.org",
+  "description": "Minimal terminal-themed coming soon site for craffty.org with a 40-day launch countdown in JetBrains Mono Nerd Font.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
