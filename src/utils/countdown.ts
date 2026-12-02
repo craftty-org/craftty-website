@@ -1,5 +1,7 @@
-export const FORTY_DAYS_MS = 40 * 24 * 60 * 60 * 1000;
-export const STORAGE_TARGET_KEY = 'craffty_launch_target_ts_v2';
+export const LAUNCH_WINDOW_MS = 40 * 24 * 60 * 60 * 1000;
+// Fixed UTC launch timestamp (Jan 6, 2027 00:00:00 UTC) so the countdown
+// persists identically across reloads, browsers, and sessions without resetting.
+export const LAUNCH_TARGET_MS = Date.UTC(2027, 0, 6, 0, 0, 0);
 
 export interface CountdownParts {
   days: number;
@@ -10,11 +12,9 @@ export interface CountdownParts {
 }
 
 /**
- * Resolves a stable target timestamp (40 days from first visit by default).
- * Supports an optional query override (?days=N) for deterministic verification.
+ * Returns the fixed UTC launch timestamp, or an optional ?days=N override for testing.
  */
 export function resolveLaunchTarget(
-  storedValue: string | null,
   nowMs: number,
   overrideDays?: number | null
 ): number {
@@ -22,14 +22,7 @@ export function resolveLaunchTarget(
     return nowMs + Math.round(overrideDays * 24 * 60 * 60 * 1000);
   }
 
-  if (storedValue !== null) {
-    const parsed = Number(storedValue);
-    if (Number.isFinite(parsed) && parsed > nowMs - FORTY_DAYS_MS) {
-      return parsed;
-    }
-  }
-
-  return nowMs + FORTY_DAYS_MS;
+  return LAUNCH_TARGET_MS;
 }
 
 /**
@@ -38,7 +31,7 @@ export function resolveLaunchTarget(
 export function computeRemainingParts(
   targetMs: number,
   nowMs: number,
-  windowDurationMs: number = FORTY_DAYS_MS
+  windowDurationMs: number = LAUNCH_WINDOW_MS
 ): CountdownParts {
   const diff = Math.max(0, targetMs - nowMs);
   const totalSeconds = Math.floor(diff / 1000);

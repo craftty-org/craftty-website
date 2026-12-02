@@ -1,43 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CountdownDisplay } from './components/CountdownDisplay';
-import {
-  STORAGE_TARGET_KEY,
-  computeRemainingParts,
-  resolveLaunchTarget,
-} from './utils/countdown';
+import { computeRemainingParts, resolveLaunchTarget } from './utils/countdown';
 
-function readInitialTargetTimestamp(): number {
+function readTargetTimestamp(): number {
   if (typeof window === 'undefined') {
-    return Date.now();
+    return resolveLaunchTarget(Date.now());
   }
 
-  const now = Date.now();
   const params = new URLSearchParams(window.location.search);
   const daysParam = params.get('days');
   const overrideDays = daysParam !== null ? Number(daysParam) : null;
-
-  let stored: string | null = null;
-  try {
-    stored = window.localStorage.getItem(STORAGE_TARGET_KEY);
-  } catch {
-    stored = null;
-  }
-
-  const resolved = resolveLaunchTarget(stored, now, overrideDays);
-
-  if (overrideDays === null) {
-    try {
-      window.localStorage.setItem(STORAGE_TARGET_KEY, String(resolved));
-    } catch {
-      // Ignore storage errors in restricted browsing modes
-    }
-  }
-
-  return resolved;
+  return resolveLaunchTarget(Date.now(), overrideDays);
 }
 
 export default function App() {
-  const [targetMs] = useState<number>(() => readInitialTargetTimestamp());
+  const [targetMs] = useState<number>(() => readTargetTimestamp());
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   useEffect(() => {

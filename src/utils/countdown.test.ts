@@ -1,47 +1,48 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  FORTY_DAYS_MS,
+  LAUNCH_TARGET_MS,
+  LAUNCH_WINDOW_MS,
   computeRemainingParts,
   formatPad2,
   resolveLaunchTarget,
 } from './countdown';
 
-test('resolveLaunchTarget initializes 40 days ahead when storage is empty', () => {
-  const now = 1_700_000_000_000;
-  assert.equal(resolveLaunchTarget(null, now), now + FORTY_DAYS_MS);
+test('resolveLaunchTarget always returns the fixed launch timestamp regardless of visit time', () => {
+  const t1 = Date.UTC(2026, 11, 2, 11, 23, 0);
+  const t2 = Date.UTC(2026, 11, 10, 8, 0, 0);
+  assert.equal(resolveLaunchTarget(t1), LAUNCH_TARGET_MS);
+  assert.equal(resolveLaunchTarget(t2), LAUNCH_TARGET_MS);
 });
 
-test('resolveLaunchTarget preserves valid stored timestamp across reloads', () => {
-  const now = 1_700_000_000_000;
-  const storedTarget = now + 12 * 24 * 60 * 60 * 1000;
-  assert.equal(resolveLaunchTarget(String(storedTarget), now), storedTarget);
+test('resolveLaunchTarget allows explicit numeric days override for testing', () => {
+  const now = Date.UTC(2026, 11, 2, 11, 23, 0);
+  assert.equal(resolveLaunchTarget(now, 10), now + 10 * 24 * 60 * 60 * 1000);
+  assert.equal(resolveLaunchTarget(now, null), LAUNCH_TARGET_MS);
 });
 
-test('resolveLaunchTarget rejects corrupt stored values and resets to 40 days', () => {
-  const now = 1_700_000_000_000;
-  assert.equal(resolveLaunchTarget('invalid-ts', now), now + FORTY_DAYS_MS);
+test('computeRemainingParts shows 34 days left at Dec 2, 2026 and ticks down monotonically', () => {
+  const dec2 = Date.UTC(2026, 11, 2, 11, 24, 0);
+  const partsDec2 = computeRemainingParts(LAUNCH_TARGET_MS, dec2);
+  assert.equal(partsDec2.days, 34);
+  assert.equal(partsDec2.hours, 12);
+  assert.equal(partsDec2.minutes, 36);
+  assert.equal(partsDec2.seconds, 0);
+  assert.ok(partsDec2.progressPercent > 0 && partsDec2.progressPercent < 100);
+
+  const dec3 = Date.UTC(2026, 11, 3, 11, 24, 0);
+  const partsDec3 = computeRemainingParts(LAUNCH_TARGET_MS, dec3);
+  assert.equal(partsDec3.days, 33);
 });
 
-test('computeRemainingParts splits 40 days accurately', () => {
+test('computeRemainingParts handles full window and clamps expired timers to zero', () => {
   const now = 1_700_000_000_000;
-  const target = now + FORTY_DAYS_MS;
-  const parts = computeRemainingParts(target, now);
-  assert.equal(parts.days, 40);
-  assert.equal(parts.hours, 0);
-  assert.equal(parts.minutes, 0);
-  assert.equal(parts.seconds, 0);
-  assert.equal(parts.progressPercent, 0);
-});
-
-test('computeRemainingParts handles mid-countdown and clamps expired timers to zero', () => {
-  const now = 1_700_000_000_000;
-  const target = now + (5 * 86400 + 3 * 3600 + 42 * 60 + 9) * 1000;
-  const mid = computeRemainingParts(target, now);
+  const full = computeRemainingParts(now + LAUNCH_WINDOW_MS, now);
   assert.deepEqual(
-    { d: mid.days, h: mid.hours, m: mid.minutes, s: mid.seconds },
-    { d: 5, h: 3, m: 42, s: 9 }
+    { d: full.days, h: full.hours, m: full.minutes, s: full.seconds },
+    { d: 40, h: 0, m: 0, s: 0 }
   );
+  assert.equal(full.progressPercent, 0);
 
   const expired = computeRemainingParts(now - 5000, now);
   assert.deepEqual(
@@ -54,5 +55,5 @@ test('computeRemainingParts handles mid-countdown and clamps expired timers to z
 test('formatPad2 pads single digits cleanly', () => {
   assert.equal(formatPad2(0), '00');
   assert.equal(formatPad2(7), '07');
-  assert.equal(formatPad2(40), '40');
+  assert.equal(formatPad2(34), '34');
 });
